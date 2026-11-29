@@ -4053,7 +4053,10 @@ function pfgsSidesText(p, unit, fmt) {
     return '좌 ' + kgv(p.kgL) + ' · 우 ' + kgv(p.kgR);
   }
   var one = (p.kgL !== null) ? 'L' : 'R'; /* 한쪽만 측정 */
-  return PFGS_KO[one] + ' ' + withPain(one, one === 'L' ? p.kgL : p.kgR) + ' (한쪽만 측정)';
+  var other = (one === 'L') ? 'R' : 'L';
+  var otherN = (other === 'L') ? p.nrsL : p.nrsR;
+  return PFGS_KO[one] + ' ' + withPain(one, one === 'L' ? p.kgL : p.kgR) + ' (한쪽만 측정)' +
+    ((otherN !== null && otherN > 0) ? ' · ' + PFGS_KO[other] + ' 통증 ' + fmtAuto(otherN) + '점' : '');
 }
 /* 양쪽 다 통증이 있어 규범 비교가 참고용인 이유 — 카드·설명문·레포트 공통 */
 function pfgsRefNote(p) {
