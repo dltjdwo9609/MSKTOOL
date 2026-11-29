@@ -5259,7 +5259,7 @@ function sijPartPicked() {
 function moveMismatch(t, mv) {
   if (!S.moves.length) return false;
   if (!(t.moves || []).length) return false;
-  if (t.clin || t.tend) return false;
+  if (t.clin || t.tend || t.always) return false;
   return mv === 0;
 }
 /* 추천 점수 — 고른 부위마다 2점, 고른 동작마다 2점(동작 개수는 따로 센다).
@@ -5308,12 +5308,13 @@ function topPickList(r) {
   if (want < 3) return [];
   return scored.slice(0, want).map(function (x) { return x.t; });
 }
-var PICK_NOTE = '추천 점수가 가장 높은 핵심 검사예요. 아래 부하별 목록에는 이 검사를 빼고 나머지만 보여요.';
+var PICK_NOTE = '지금 고른 부위·동작에 가장 잘 맞는 핵심 검사예요. 아래 부하별 목록에는 이 검사를 빼고 나머지만 보여요.';
 function pickSectionHTML(picks) {
   if (!picks || !picks.length) return '';
   var age = parseNum(S.age);
   var h = '<h2 class="pick-h"><span aria-hidden="true">🎯</span>오늘 우선 추천 <b>' + picks.length + '</b>' +
-    (S.loadSel ? '<em>' + esc((LOAD_KO[S.loadSel] || {}).badge || '') + ' 안에서</em>' : '<em>추천 점수 높은 순</em>') + '</h2>';
+    (S.loadSel ? '<em>' + esc((LOAD_KO[S.loadSel] || {}).badge || '') + ' 안에서</em>'
+      : (S.moves.length ? '<em>동작 매칭 먼저 · 점수순</em>' : '<em>추천 점수 높은 순</em>')) + '</h2>';
   h += '<p class="bnote pick-note">' + esc(PICK_NOTE) + '</p>';
   picks.forEach(function (t) {
     h += renderTest(t, usableTest(t, age) ? 'main' : 'ref', { pick: true });
