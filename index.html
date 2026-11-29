@@ -629,6 +629,8 @@ h2.sec::after{content:"";flex:1;height:1px;background:var(--line)}
 .mline .grow{flex:1}
 .mline.refcrit{display:block;line-height:1.5}
 .mline.refcrit span{color:var(--brand-2)}
+/* 3단계 글자 소견(재현 부위·소견·관찰 소견) — 결과 카드에서 읽히게 진한 글씨로 (v33) */
+.mline.note span{color:var(--ink)}
 .refnote{margin:0 0 14px}
 .nonorm{margin-top:10px;font-size:12.5px;color:var(--muted);background:var(--chip);border-radius:11px;padding:10px 12px}
 
@@ -4422,11 +4424,50 @@ function evalMeasure(t, m) {
   if (out.prev !== null && out.prev !== undefined) out.change = out.v - out.prev;
   return out;
 }
+/* 글자 소견(m.txt) — 사용자가 실제로 적은 글자만 돌려준다(빈 칸은 null) */
+function txtValue(t, m, side) {
+  var raw = S.values[vkey(t.id, m.k, side || '')];
+  if (raw === undefined || raw === null) return null;
+  var s = String(raw).trim();
+  return s ? s : null;
+}
+/* 검사에 적힌 글자 소견을 4단계(결과 카드·설명문·레포트·표)로 넘길 목록으로 모은다.
+   숫자 보조 입력(inputOnly·!txt)은 넣지 않고, 빈 칸도 넣지 않는다. 좌·우로 적는 칸은 쪽을 붙인다. */
+function testNotes(t) {
+  var out = [], ms = measuresFor(t);
+  for (var i = 0; i < ms.length; i++) {
+    var m = ms[i];
+    if (!m.txt) continue;
+    var label = m.label || '소견';
+    if (m.sides) {
+      if (txtValue(t, m, 'L')) out.push({ label: label + ' (왼쪽)', text: txtValue(t, m, 'L'), mkey: m.k });
+      if (txtValue(t, m, 'R')) out.push({ label: label + ' (오른쪽)', text: txtValue(t, m, 'R'), mkey: m.k });
+    } else {
+      var v = txtValue(t, m, '');
+      if (v) out.push({ label: label, text: v, mkey: m.k });
+    }
+  }
+  return out;
+}
 function evalTest(t) {
   var arr = [], ms = measuresFor(t);
   for (var i = 0; i < ms.length; i++) {
+    if (ms[i].txt) continue; /* 글자 소견은 아래에서 따로 모아 붙인다 */
     var e = evalMeasure(t, ms[i]);
     if (e) { e.firstMeas = (arr.length === 0); arr.push(e); }
+  }
+  var notes = testNotes(t);
+  if (notes.length) {
+    if (!arr.length) {
+      /* 숫자 없이 글자 소견만 적은 검사도 4단계에서 빠지지 않도록 기록 항목 하나를 만든다 */
+      arr.push({
+        testId: t.id, name: t.name, mkey: '', mlabel: '', unit: '', fmt: 'dec1',
+        sides: false, lsi: false, extra: '', v: null, L: null, R: null, basisSide: '',
+        prev: null, norm: null, stat: null, lsiVal: null, change: null, dir: 0, rng: null,
+        firstMeas: true, txtOnly: true
+      });
+    }
+    arr[0].notes = notes; /* 검사마다 한 번만 — 중복 CLIENT_WHY·가짜 참고 기준 줄이 붙지 않게 */
   }
   return arr;
 }
@@ -5532,6 +5573,10 @@ function hasAnyValue(t) {
   for (var i = 0; i < t.measures.length; i++) {
     var m = t.measures[i];
     if (m.derived) continue;
+    if (m.txt) { /* 글자 소견만 적은 검사도 기록·저장 대상이다 */
+      if (txtValue(t, m, m.sides ? 'L' : '') || txtValue(t, m, m.sides ? 'R' : '')) return true;
+      continue;
+    }
     if (m.sides) {
       if (parseNum(S.values[vkey(t.id, m.k, 'L')]) !== null) return true;
       if (parseNum(S.values[vkey(t.id, m.k, 'R')]) !== null) return true;
@@ -5867,6 +5912,7 @@ function resCard(e) {
   h += '<div class="res-head"><span class="res-name">' + esc(title) + '</span>';
   if (e.norm) h += '<span class="res-ref">연령대 ' + esc(ageBandText(e.norm.range)) + ' ' + sexWord(S.sex) + ' 기준</span>';
   h += '</div>';
+  if (!e.txtOnly) { /* 글자 소견만 적은 검사는 값 자리를 비우고 소견만 보여 준다 */
   h += '<div class="res-main"><div class="res-val">' + fmtVal(e.v, e.fmt) + (e.unit ? '<small>' + esc(e.unit) + '</small>' : '') + '</div>';
   if (e.stat) {
     var d = e.v - e.stat.median;
@@ -5915,7 +5961,14 @@ function resCard(e) {
   if (e.rng && e.v !== null && (e.v < e.rng[0] || e.v > e.rng[1])) {
     h += '<div class="nonorm">' + esc(e.rng[0] + '~' + e.rng[1] + ' 사이 값으로 넣어 주세요.') + '</div>';
   }
-  if (REF_CRIT[e.testId] && !e.stat && e.firstMeas !== false) {
+  }
+  /* 3단계에서 적은 글자 소견(재현 부위·소견·관찰 소견 등) — 검사 카드 안에 한 번만 */
+  if (e.notes && e.notes.length) {
+    e.notes.forEach(function (n) {
+      h += '<div class="mline note"><span>' + esc(n.label) + ': ' + esc(n.text) + '</span></div>';
+    });
+  }
+  if (REF_CRIT[e.testId] && !e.stat && e.firstMeas !== false && !e.txtOnly) {
     h += '<div class="mline refcrit"><span>참고 기준 — ' + esc(REF_CRIT[e.testId]) + '</span></div>';
   }
   return h + '</div>';
@@ -6129,6 +6182,10 @@ function clientText() {
   var cLines = clinicClientLines();
   if (cLines.length) { lines.push.apply(lines, cLines); lines.push(''); }
   items.forEach(function (e) {
+    if (e.txtOnly) {
+      /* 숫자 없이 글자 소견만 적은 검사 — 검사 이름을 적고 아래 줄에 적은 내용을 그대로 */
+      lines.push('· ' + e.name);
+    } else {
     var name = e.name + (e.mlabel ? ' ' + e.mlabel : '');
     var s = '· ' + name + ' ' + withUnit(e.v, e.unit, e.fmt);
     /* 값 뒤 한 줄: 규범 비교 결과 → 좌우 균형 → 지난번 대비 변화 */
@@ -6145,6 +6202,11 @@ function clientText() {
     }
     if (head2) s += ' — ' + head2;
     lines.push(s);
+    }
+    /* 3단계에서 적은 글자 소견 — 그 검사 블록 안에 라벨과 함께 */
+    if (e.notes && e.notes.length) {
+      e.notes.forEach(function (n) { lines.push('  · ' + n.label + ': ' + n.text); });
+    }
     /* 검사 의의(쉬운 말)와 참고 기준 — 검사당 첫 측정에만 다음 줄로 한 번(반복 금지, v32) */
     if (e.firstMeas !== false) {
       var sub = [];
@@ -6185,19 +6247,20 @@ function resultText() {
   var ageHead = parseNum(S.age);
   var head = (S.sex === 'M' ? '남' : '여') + (ageHead === null ? ' · 만 나이 미입력' : ' ' + Math.round(ageHead) + '세');
   var lines = ['연령대 기준 평가 · ' + head + ' · ' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()), ''];
-  lines.push(['항목', '내 값', '연령대 중앙값', '차이', '위치', '상위%', '균형(LSI)', '이전', '변화'].join('\t'));
+  lines.push(['항목', '내 값', '연령대 중앙값', '차이', '위치', '상위%', '균형(LSI)', '이전', '변화', '소견'].join('\t'));
   items.forEach(function (e) {
     var nm = e.name + (e.mlabel ? ' ' + e.mlabel : '');
     lines.push([
       nm,
-      withUnit(e.v, e.unit, e.fmt),
+      e.txtOnly ? '—' : withUnit(e.v, e.unit, e.fmt),
       e.stat ? withUnit(e.stat.median, e.unit, e.fmt) : '기준 없음',
       e.stat ? withUnitDiff(e.v - e.stat.median, e.unit, e.fmt) : '-',
       e.stat ? BANDS5[bandIndex(e.stat.pct)] : '-',
       e.stat ? Math.round(clamp(100 - e.stat.pct, 1, 99)) : '-',
       (e.lsiVal !== null) ? e.lsiVal + '%' : '-',
       (e.prev !== null && e.prev !== undefined) ? withUnit(e.prev, e.unit, e.fmt) : '-',
-      (e.change !== null && e.change !== undefined) ? withUnitDiff(e.change, e.unit, e.fmt) : '-'
+      (e.change !== null && e.change !== undefined) ? withUnitDiff(e.change, e.unit, e.fmt) : '-',
+      (e.notes && e.notes.length) ? e.notes.map(function (n) { return n.label + ' ' + n.text; }).join(' / ') : '-'
     ].join('\t'));
   });
   return lines.join('\n');
@@ -9037,7 +9100,9 @@ function reportData(itemsIn) {
     }
     list.push({
       title: e.name + (e.mlabel ? ' · ' + e.mlabel : ''),
-      value: fmtVal(e.v, e.fmt),
+      txtOnly: !!e.txtOnly,
+      memo: (e.notes && e.notes.length) ? e.notes.map(function (n) { return n.label + ': ' + n.text; }).join(' · ') : '',
+      value: e.txtOnly ? '' : fmtVal(e.v, e.fmt),
       unit: e.unit || '',
       stat: !!e.stat,
       band: e.stat ? BANDS5[bi] : '기록',
@@ -9046,7 +9111,7 @@ function reportData(itemsIn) {
       sides: sides,
       lsi: lsi, lsiOk: lsiOk,
       change: change, changeColor: changeColor,
-      ref: e.stat ? '' : (e.firstMeas === false ? '' : (REF_CRIT[e.testId] || '')),
+      ref: (e.stat || e.txtOnly) ? '' : (e.firstMeas === false ? '' : (REF_CRIT[e.testId] || '')),
       /* 카드마다 '기준 없음·기록만 남김'을 반복하지 않는다 — 같은 안내는 summary에서 한 번(v32) */
       nonorm: ''
     });
@@ -9283,13 +9348,15 @@ function planReport(d, measure) {
     cops.push({ k: 'text', x: pillX + pillW / 2, y: cy + 27, s: it.band, font: pillF, color: it.stat ? REP.brand2 : REP.muted, align: 'center' });
     cops.push({ k: 'text', x: inX, y: cy + 31, s: fitText(measure, it.title, repFont(33, 700), pillX - inX - 20), font: repFont(33, 700), color: REP.ink });
     cy += 40 + 16;
-    /* 측정값 */
-    var valF = repFont(56, 800);
-    cops.push({ k: 'text', x: inX, y: cy + 46, s: it.value, font: valF, color: REP.ink });
-    if (it.unit) {
-      cops.push({ k: 'text', x: inX + Math.round(measure(it.value, valF)) + 8, y: cy + 46, s: it.unit, font: repFont(26, 600), color: REP.muted });
+    /* 측정값 — 글자 소견만 적은 검사는 값 자리를 비운다 */
+    if (it.value !== '' && it.value !== null && it.value !== undefined) {
+      var valF = repFont(56, 800);
+      cops.push({ k: 'text', x: inX, y: cy + 46, s: it.value, font: valF, color: REP.ink });
+      if (it.unit) {
+        cops.push({ k: 'text', x: inX + Math.round(measure(it.value, valF)) + 8, y: cy + 46, s: it.unit, font: repFont(26, 600), color: REP.muted });
+      }
+      cy += 64;
     }
-    cy += 64;
     /* 쉬운 말 */
     if (it.sentence) line(it.sentence, 27, 500, REP.muted);
     /* 연령대 대비 위치 막대: 5구간(10·15·50·15·10%) 폭에 비례, 내가 있는 구간만 진하게 */
@@ -9319,6 +9386,7 @@ function planReport(d, measure) {
     if (it.sides) line(it.sides, 25, 500, REP.muted);
     if (it.lsi) line(it.lsi, 25, 600, it.lsiOk ? REP.good : REP.warn);
     if (it.change) line(it.change, 25, 600, it.changeColor);
+    if (it.memo) line(it.memo, 25, 500, REP.ink); /* 3단계 글자 소견 — 줄바꿈해 잘리지 않게 */
     if (it.ref) line('참고 기준 · ' + it.ref, 25, 500, REP.muted);
     cy += 24;
     var cardH = cy - y;
@@ -9722,6 +9790,8 @@ function reportSectionHTML(d) {
 /* ---------- 노출 ---------- */
 G.APP = {
   S: S, recommend: recommend, evaluateAll: evaluateAll, evalTest: evalTest,
+  /* 3단계 글자 소견(m.txt) → 4단계 (v33) */
+  txtValue: txtValue, testNotes: testNotes, hasAnyValue: hasAnyValue,
   /* 평가 목적(통증·재활 ↔ 무통증 체력) · 체중 대비 배수 */
   setGoal: setGoal, goalPerf: goalPerf, renderGoal: renderGoal, bwmValue: bwmValue, bwmText: bwmText, perfOrder: perfOrder,
   /* 동작·조건 12범주 */
