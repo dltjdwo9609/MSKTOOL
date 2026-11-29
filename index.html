@@ -629,6 +629,7 @@ h2.sec::after{content:"";flex:1;height:1px;background:var(--line)}
 .mline .grow{flex:1}
 .mline.refcrit{display:block;line-height:1.5}
 .mline.refcrit span{color:var(--brand-2)}
+.refnote{margin:0 0 14px}
 .nonorm{margin-top:10px;font-size:12.5px;color:var(--muted);background:var(--chip);border-radius:11px;padding:10px 12px}
 
 .client{background:linear-gradient(180deg,var(--soft),transparent 70%);border:1px solid var(--line);border-color:color-mix(in srgb,var(--brand) 25%,var(--line));border-radius:var(--r);padding:16px;margin:16px 0 0}
@@ -3139,6 +3140,102 @@ const REF_CRIT = {
   sidestep20: '같은 방법으로 다시 재서 점수가 늘었는지 봐요(선 폭·거리가 다르면 비교하지 않아요).',
   broadjump: '같은 신발·같은 바닥에서 다시 재서 거리가 늘었는지 봐요.',
   ymcastep: '1분 회복 심박수가 낮을수록 심폐 체력이 좋아요. 같은 스텝·같은 리듬으로 다시 재서 비교해요.',
+};
+
+/* 검사별 고객용 의의 — 설명문(clientText)에서 검사 첫 줄에 한 번만 붙는 쉬운 말 한 문장(v32).
+   전문 용어·약어·논문을 쓰지 않고 '무엇을 했고 무엇을 확인하는지'만 적는다. 91종 전부 있어야 한다(audit_meta). */
+const CLIENT_WHY = {
+  grip: '물건을 들고 문을 열 때 쓰는 손 힘이 어느 정도인지 보는 검사예요.',
+  situp: '배 근육으로 상체를 일으켜 몸통을 지탱하는 힘을 보는 검사예요.',
+  sitreach: '허리와 뒤쪽 허벅지가 얼마나 부드럽게 늘어나는지 보는 검사예요.',
+  chair30: '의자에서 일어섰다 앉으며 다리로 일상을 버티는 힘을 보는 검사예요.',
+  sts5: '다섯 번 일어나는 시간으로 다리 힘과 움직임이 얼마나 빠른지 보는 검사예요.',
+  sts1: '1분 동안 앉았다 일어나며 하체 힘과 지구력을 함께 보는 검사예요.',
+  heelraise: '한 발로 발뒤꿈치를 올리며 걷고 뛸 때 미는 종아리 힘을 보는 검사예요.',
+  pushup: '상체를 밀어 올릴 때 어깨·팔꿈치·몸통이 무너지지 않고 버티는 근지구력을 확인하는 검사예요.',
+  sls: '한 발로 서서 넘어지지 않게 균형을 잡는 힘을 보는 검사예요.',
+  step2: '2분 동안 무릎을 올리며 숨이 차는 정도와 다리 움직임을 함께 보는 검사예요.',
+  walk6: '6분 동안 걸은 거리로 오래 걸어도 지치지 않는 체력을 보는 검사예요.',
+  run15: '1.5마일을 끝까지 달린 시간으로 오래 달리는 심폐 체력을 보는 검사예요.',
+  walk1mile: '빠르게 걸은 뒤 심박이 얼마나 오르는지로 걷기 심폐 체력을 보는 검사예요.',
+  run20m: '점점 빨라지는 신호를 따라 오래 뛰며 버티는 심폐 지구력을 보는 검사예요.',
+  run10m: '10m를 돌아오며 방향을 바꾸어 달리는 힘을 보는 검사예요.',
+  vjump: '제자리에서 뛰어오른 높이로 다리가 순간적으로 내는 힘을 보는 검사예요.',
+  tug: '일어나 3m를 돌아 다시 앉는 시간으로 넘어질 위험 없이 움직이는 능력을 보는 검사예요.',
+  eight: '8자로 걸은 시간으로 몸을 돌리고 방향을 바꾸는 균형 능력을 보는 검사예요.',
+  ckcuest: '한 손으로 바닥을 짚고 버티며 어깨와 몸통이 함께 힘을 쓰는지 보는 검사예요.',
+  ybalance: '한 발로 서서 세 방향으로 뻗은 거리로 균형과 다리 안정성을 보는 검사예요.',
+  sidebridge: '옆구리로 몸을 지탱한 시간으로 허리 옆 힘이 오래 버티는지 보는 검사예요.',
+  plank: '엎드린 자세로 몸통을 버틴 시간으로 배와 등이 함께 버티는 힘을 보는 검사예요.',
+  ttest: 'T자로 달리며 방향을 바꾼 시간으로 빨리 방향을 바꾸는 민첩성을 보는 검사예요.',
+  heelraise2: '양발로 발뒤꿈치를 올린 횟수로 양쪽 종아리 힘을 함께 보는 검사예요.',
+  hhd: '기계로 잰 근육 힘을 같은 자세로 다시 재서 늘었는지 보는 검사예요.',
+  forceplate: '점프하고 착지할 때 다리에 걸리는 힘으로 양쪽 다리가 고르게 쓰이는지 보는 검사예요.',
+  isokinetic: '기계로 힘을 내는 양과 일정하게 유지하는 능력을 재서 좌우 차이를 보는 검사예요.',
+  cpx: '운동하면서 몸이 산소를 얼마나 쓰는지 끝까지 확인해 심폐 체력을 정확히 보는 검사예요.',
+  slds: '경사판에서 한 발로 내려가며 무릎 앞쪽 힘줄과 통증을 함께 보는 검사예요.',
+  hop: '한 발로 얼마나 멀리 뛰는지로 다리 힘과 착지 조절을 보는 검사예요.',
+  sls30: '한 발로 서 있는 동안 평소 통증이 올라오는지로 그 부위가 버티는 힘을 보는 검사예요.',
+  slgh: '엉덩이를 든 자세로 버틴 시간으로 엉덩이와 뒤 허벅지 힘을 보는 검사예요.',
+  slhb: '박스에 뒤꿈치를 걸고 엉덩이를 올렸다 내리며 뒤 허벅지가 오래 일하는 힘을 보는 검사예요.',
+  ssmp: '자세나 힘을 바꾸면 통증이 얼마나 줄어드는지로 조절 방법을 찾는 검사예요.',
+  pset: '엎드려 팔을 든 자세로 버틴 시간으로 어깨 뒤쪽 힘의 지구력을 보는 검사예요.',
+  shotput: '앉아서 공을 미는 거리로 어깨가 힘을 빠르게 내는 능력을 보는 검사예요.',
+  adsqueeze: '무릎 사이를 짜는 힘과 사타구니 통증으로 그 부위에 부담을 줘도 괜찮은지 보는 검사예요.',
+  thomas: '누워 다리를 내렸을 때 허벅지가 들리는 각도로 앞 허벅지가 짧은지 보는 검사예요.',
+  fader: '엉덩이 바깥 뼈를 눌렀을 때 통증이 올라오는지로 그 힘줄에 부담이 있는지 보는 검사예요.',
+  wblt: '벽에 무릎을 댄 채 발목을 앞으로 보낼 수 있는 거리로 발목이 뻣뻣한지 보는 검사예요.',
+  proneiyt: '엎드려 손으로 바닥을 누른 힘을 방향별로 재서 어깨 뒤쪽 힘이 고른지 보는 검사예요.',
+  pfgs: '팔꿈치·손목 힘줄에 무리가 갈 때, 통증 없이 쥘 수 있는 손힘이 어느 정도인지 보는 검사예요.',
+  wristrom: '손목이 얼마나 꺾이는지, 힘을 줄 때 아픈지로 손목을 많이 쓸 때의 무리를 보는 검사예요.',
+  cervrom: '목을 얼마나 돌리고 숙일 수 있는지로 목 움직임의 범위와 불편한 방향을 보는 검사예요.',
+  thorrom: '등 위쪽이 얼마나 돌아가는지, 팔을 들 때 저림이 생기는지 보는 검사예요.',
+  sijcluster: '엉치뼈 옆 관절이 원인인지 다섯 자세에서 평소 통증이 그대로 나는지 보는 검사예요.',
+  paivm: '척추 마디를 손으로 하나씩 눌러 뻣뻣하거나 아픈 마디를 찾는 검사예요.',
+  spurling: '목을 젖히고 눌렀을 때 팔 저림이 그대로 재현되는지로 목 신경 단서를 보는 검사예요.',
+  kemp: '허리를 젖힌 채 돌려 눌렀을 때 통증이 다리로 내려가는지 보는 검사예요.',
+  accomp: '팔을 당기거나 힘을 줄 때 쇄골 끝이 아픈지로 그 관절 상태를 보는 검사예요.',
+  scour: '엉덩이 관절을 굽히고 돌릴 때 사타구니가 아프거나 걸리는지로 관절 안쪽을 보는 검사예요.',
+  mcmurray: '무릎을 굽히고 비틀거나 누를 때 관절선·무릎뼈 뒤쪽에 걸림이나 통증이 나타나는지 살피는 검사예요.',
+  anklesq: '발목 위쪽을 양옆에서 눌러 아픈지로 접질린 뒤 인대가 다쳤는지 보는 검사예요.',
+  srt: '바닥에 앉았다 일어나는 동작을 점수로 매겨 몸을 낮추고 일어서는 힘을 보는 검사예요.',
+  slsts: '한 발로 의자에서 일어서며 한쪽 다리에 체중을 싣는 힘을 보는 검사예요.',
+  deepsquat: '쪼그려 앉는 자세로 발목·골반·체중 쏠림을 확인해 앉기가 편한지 보는 검사예요.',
+  stepdown: '계단을 내려갈 때 다리가 어떻게 버티는지로 무릎과 골반 힘을 보는 검사예요.',
+  stairclimb: '계단을 오르는 시간으로 일상에서 힘든 계단 오르기를 얼마나 잘하는지 보는 검사예요.',
+  gaitspeed: '평소 걷는 속도로 횡단보도·장보기를 무리 없이 해내는 힘을 보는 검사예요.',
+  cod505: '뛰다가 방향을 바꾸는 시간으로 운동 중 방향 전환에서 무리가 되는 쪽을 찾는 검사예요.',
+  hoptest: '한 발로 연속해 뛴 거리와 좌우 차이로 다리 힘과 착지 조절을 보는 검사예요.',
+  less: '점프해 착지할 때 몸이 흔들리지 않는지 항목별로 봐서 착지 안정성을 보는 검사예요.',
+  sorensen: '엎드려 상체를 든 자세로 버틴 시간으로 허리를 펴는 근육의 지구력을 보는 검사예요.',
+  trunkflex: '몸을 일으킨 자세로 버틴 시간으로 배 근육이 오래 일하는 힘을 보는 검사예요.',
+  ffd: '서서 앞으로 숙였을 때 손끝이 바닥에 닿는 정도로 허리와 뒤 허벅지가 부드러운지 보는 검사예요.',
+  floorlift: '바닥의 물건을 드는 방식을 그대로 보며 어떤 자세에서 허리가 불편한지 찾는 검사예요.',
+  shrom: '팔을 앞으로 들고 옆으로 드는 범위로 머리 위로 팔을 드는 동작이 편한지 보는 검사예요.',
+  hbb: '한 손은 어깨 위로, 다른 손은 허리 뒤로 보내 손끝이 얼마나 가까운지 보는 검사예요.',
+  deadhang: '철봉에 매달려 버틴 시간으로 손과 어깨가 체중을 견디는 힘을 보는 검사예요.',
+  invrow: '몸을 당겨 올린 횟수로 문을 당기고 무거운 것을 끌어당기는 힘을 보는 검사예요.',
+  farmers: '양손에 무게를 들고 걸은 거리로 장바구니를 들고 걷는 일상 힘을 보는 검사예요.',
+  unicarry: '한 손에만 무게를 들고 걸을 때 몸이 얼마나 기우는지 보는 검사예요.',
+  trunkrot: '서서 몸통을 좌우로 돌린 범위로 뒤돌아보고 몸을 돌리는 동작을 보는 검사예요.',
+  openbook: '옆으로 누워 팔을 열 때 등 위쪽이 얼마나 돌아가는지 보는 검사예요.',
+  fmsrot: '네발 자세에서 팔과 다리를 뻗어 몸통이 비틀림을 견디는 힘을 점수로 보는 검사예요.',
+  dnfe: '목을 길게 만든 자세로 버틴 시간으로 목 주변 근육이 오래 일하는 힘을 보는 검사예요.',
+  postol: '오래 앉거나 서 있을 때 언제부터 불편해지는지로 오래 같은 자세를 유지하는 힘을 보는 검사예요.',
+  walk2: '2분 동안 걸은 거리로 짧은 시간에 얼마나 멀리 걸을 수 있는지 보는 검사예요.',
+  squat1rm: '한 번에 일어설 수 있는 가장 무거운 무게로 다리와 엉덩이 힘을 보는 검사예요.',
+  deadlift1rm: '바닥의 바를 한 번에 들어 올리는 가장 무거운 무게로 전신의 드는 힘을 보는 검사예요.',
+  bench1rm: '가슴으로 밀어 올리는 가장 무거운 무게로 상체가 밀어내는 힘을 보는 검사예요.',
+  kbfarmer: '케틀벨을 들고 걸은 거리와 시간으로 무게를 들고 걷는 체력을 보는 검사예요.',
+  kbgoblet: '무게를 들고 스쿼트·스윙을 깨끗하게 반복하는지로 다리와 엉덩이 힘을 보는 검사예요.',
+  kbtgu: '무게를 든 채 누워서 일어나는 동작으로 몸을 버티며 비트는 힘을 보는 검사예요.',
+  burpee3m: '3분 동안 버피를 한 횟수로 힘과 심폐를 함께 보는 검사예요.',
+  sidestep20: '20초 동안 옆으로 빨리 움직인 횟수로 방향을 바꾸는 순발력을 보는 검사예요.',
+  broadjump: '제자리에서 두 발로 뛴 거리로 다리가 힘을 폭발적으로 쓰는 능력을 보는 검사예요.',
+  ymcastep: '3분 오르내린 뒤 1분 동안 심박이 떨어지는 정도로 심폐 체력을 보는 검사예요.',
+  slwallsit: '벽에 기대 한 발로 앉은 자세를 버틴 시간으로 무릎 주위 힘을 보는 검사예요.',
+  ohpress1rm: '머리 위로 밀어 올리는 가장 무거운 무게로 어깨가 밀어내는 힘을 보는 검사예요.',
+  mbrotthrow: '몸을 돌려 공을 던진 거리로 돌려서 힘을 쓰는 능력을 보는 검사예요.',
 };
 
 /* 건병증·어깨 재활 검사의 문헌 출처 (치료사용 패널) */
@@ -5815,9 +5912,6 @@ function resCard(e) {
       (same ? '' : (improved ? 'color:var(--good)' : 'color:var(--warn)')) + '">' +
       (same ? '변화 없음' : esc(withUnitDiff(e.change, e.unit, e.fmt))) + '</b></div>';
   }
-  if (!e.stat) {
-    h += '<div class="nonorm">' + esc(shortRef(e)) + '</div>';
-  }
   if (e.rng && e.v !== null && (e.v < e.rng[0] || e.v > e.rng[1])) {
     h += '<div class="nonorm">' + esc(e.rng[0] + '~' + e.rng[1] + ' 사이 값으로 넣어 주세요.') + '</div>';
   }
@@ -5827,11 +5921,19 @@ function resCard(e) {
   return h + '</div>';
 }
 
-function shortRef(e) {
-  if (parseNum(S.age) === null) return '만 나이를 입력하면 같은 연령대 기준과 비교할 수 있어요.';
-  var t = TESTS.filter(function (x) { return x.id === e.testId; })[0];
-  if (t && t.refOnly) return '연령대별 기준이 확인되지 않는 검사라 기록으로만 남겨요. 같은 검사끼리 변화로 비교해 주세요.';
-  return '이 연령대는 비교 기준이 없어 측정 기록만 남겨요. 가까운 연령대로 대신 계산하지 않습니다.';
+/* 기준표가 없는 항목 안내 — 카드마다 같은 문장을 되풀이하지 않고 결과 맨 위에서 한 번만(v32) */
+function refNoticeHTML(items) {
+  var refs = items.filter(function (e) { return !e.stat; });
+  if (!refs.length) return '';
+  var txt;
+  if (parseNum(S.age) === null) {
+    txt = '만 나이를 입력하면 같은 연령대 기준과 비교해 드릴 수 있어요. 지금 값은 다음 재평가 때 변화를 비교할 기록으로 남깁니다.';
+  } else if (refs.every(function (e) { var t = testById(e.testId); return t && t.refOnly; })) {
+    txt = '연령대별 기준이 확인되지 않는 검사라 기록으로만 남겼어요. 같은 검사끼리, 같은 방법으로 잰 이전 기록과 비교해 주세요.';
+  } else {
+    txt = '연령대 기준이 없는 항목은 기록으로만 남겼어요. 가까운 연령대로 대신 계산하지 않고, 같은 방법으로 잰 이전 기록과 비교해 주세요.';
+  }
+  return '<div class="nonorm refnote">' + esc(txt) + '</div>';
 }
 function summaryHTML(items) {
   var measured = items.filter(function (e) { return e.stat; });
@@ -5974,7 +6076,7 @@ function renderResultsHTML() {
   }
   var h = areaHTML(items);
   if (!h) h = summaryHTML(items) + changeHTML(items);
-  h = head + h;
+  h = head + h + refNoticeHTML(items);
   items.forEach(function (e) { h += resCard(e); });
   h += reportSectionHTML(reportData(items));
   /* 설명문은 화면에서 읽고 보여 주는 용도 — 복사 버튼은 쓰지 않아 메인 노출에서 뺐다(2026-11-28) */
@@ -6012,27 +6114,45 @@ function clientText() {
   var member = String(S.member === undefined || S.member === null ? '' : S.member).trim();
   var memo = String(S.memo === undefined || S.memo === null ? '' : S.memo).trim();
   var center = String(S.center === undefined || S.center === null ? '' : S.center).trim();
-  lines.push((member ? memberTitle() : '고객님') + ', 오늘 측정한 결과를 정리했어요. 동일 성별·연령대와 비교한 값입니다.');
+  /* 참고용(기준표 없음) 항목 안내는 줄마다 반복하지 않고 머리말에서 한 번만 알린다(v32).
+     규범 비교 항목과 참고용 항목이 섞였는지에 따라 문장을 고른다. */
+  var nNorm = 0, nRef = 0;
+  items.forEach(function (e) { if (e.stat) nNorm++; else nRef++; });
+  var head;
+  if (!nRef) head = '오늘 측정한 결과를 정리했어요. 동일 성별·연령대와 비교한 값입니다.';
+  else if (!nNorm) head = (parseNum(S.age) === null)
+    ? '오늘 측정한 결과를 정리했어요. 만 나이를 입력하면 같은 연령대 기준과 비교해 드릴 수 있고, 지금 값은 다음 재평가 때 변화 비교용 기록으로 남겼어요.'
+    : '오늘 측정한 결과를 정리했어요. 기준표가 없는 항목은 다음 재평가 때 변화 비교용 기록으로 남겼어요.';
+  else head = '오늘 측정한 결과를 정리했어요. 동일 성별·연령대 기준이 있는 항목은 비교 결과를 함께 적었고, 기준표가 없는 항목은 재평가 비교용 기록으로 남겼어요.';
+  lines.push((member ? memberTitle() : '고객님') + ', ' + head);
   lines.push('');
   var cLines = clinicClientLines();
   if (cLines.length) { lines.push.apply(lines, cLines); lines.push(''); }
   items.forEach(function (e) {
     var name = e.name + (e.mlabel ? ' ' + e.mlabel : '');
-    var s = '· ' + name + ' ' + withUnit(e.v, e.unit, e.fmt) + ' —';
-    if (e.stat) {
-      s += ' ' + BAND_SENT[bandIndex(e.stat.pct)] + '.';
-    } else {
-      s += ' 연령대별 비교 기준이 없어서 측정 기록만 남겨요.';
-      if (REF_CRIT[e.testId] && e.firstMeas !== false) s += ' ' + REF_CRIT[e.testId];
-    }
+    var s = '· ' + name + ' ' + withUnit(e.v, e.unit, e.fmt);
+    /* 값 뒤 한 줄: 규범 비교 결과 → 좌우 균형 → 지난번 대비 변화 */
+    var head2 = '';
+    if (e.stat) head2 = BAND_SENT[bandIndex(e.stat.pct)] + '.';
     if (e.lsiVal !== null) {
-      s += ' 좌우 균형은 ' + e.lsiVal + '%로 ' + (e.lsiVal >= 90 ? '목표(90%)를 넘었어요.' : '목표(90%)까지 조금 남았어요.');
+      if (head2) head2 += ' ';
+      head2 += '좌우 균형은 ' + e.lsiVal + '%로 ' + (e.lsiVal >= 90 ? '목표(90%)를 넘었어요.' : '목표(90%)까지 조금 남았어요.');
     }
     if (e.change !== null && e.change !== undefined && Math.abs(e.change) >= ((e.fmt === 'int') ? 0.5 : 0.05)) {
       var up = e.change > 0;
-      s += ' 지난번보다 ' + withUnit(Math.abs(e.change), e.unit, e.fmt) + (up ? ' 늘었어요.' : ' 줄었어요.');
+      if (head2) head2 += ' ';
+      head2 += '지난번보다 ' + withUnit(Math.abs(e.change), e.unit, e.fmt) + (up ? ' 늘었어요.' : ' 줄었어요.');
     }
+    if (head2) s += ' — ' + head2;
     lines.push(s);
+    /* 검사 의의(쉬운 말)와 참고 기준 — 검사당 첫 측정에만 다음 줄로 한 번(반복 금지, v32) */
+    if (e.firstMeas !== false) {
+      var sub = [];
+      var why = CLIENT_WHY[e.testId];
+      if (why) sub.push(why);
+      if (!e.stat && REF_CRIT[e.testId]) sub.push(REF_CRIT[e.testId]);
+      if (sub.length) lines.push('  (' + sub.join(' ') + ')');
+    }
   });
   lines.push('');
   lines.push('숫자는 지금 위치를 알려 주는 지도예요. 낮게 보이는 항목은 출발점일 뿐이고, 같은 방법으로 다시 재면 변화가 그대로 보입니다. 다음 재평가 때 오늘 기록과 나란히 놓고 같이 확인해요.');
@@ -8927,13 +9047,17 @@ function reportData(itemsIn) {
       lsi: lsi, lsiOk: lsiOk,
       change: change, changeColor: changeColor,
       ref: e.stat ? '' : (e.firstMeas === false ? '' : (REF_CRIT[e.testId] || '')),
-      nonorm: e.stat ? '' : '연령대별 비교 기준이 없어 측정 기록만 남겼어요.'
+      /* 카드마다 '기준 없음·기록만 남김'을 반복하지 않는다 — 같은 안내는 summary에서 한 번(v32) */
+      nonorm: ''
     });
   });
-  var summary;
+  var summary, nRec = list.length - compared;
   if (!list.length) summary = '';
-  else if (!compared) summary = '오늘 측정한 ' + list.length + '개 항목을 기록으로 정리했어요.';
-  else summary = '오늘 ' + list.length + '개 항목을 측정했고, 그중 ' + compared + '개를 동일 성별·연령대와 비교했어요.';
+  else if (!compared) summary = (parseNum(S.age) === null)
+    ? '오늘 측정한 ' + list.length + '개 항목을 기록으로 정리했어요. 만 나이를 입력하면 같은 연령대와 비교해 드려요.'
+    : '오늘 측정한 ' + list.length + '개 항목을 기록으로 정리했어요. 기준표가 없는 항목이라 재평가 때 변화 비교용으로 남겼어요.';
+  else summary = '오늘 ' + list.length + '개 항목을 측정했고, 그중 ' + compared + '개를 동일 성별·연령대와 비교했어요.' +
+    (nRec ? ' 기준표가 없는 ' + nRec + '개는 재평가 때 변화 비교용 기록으로 남겼어요.' : '');
   return {
     title: memberTitle(),
     center: String(S.center === undefined || S.center === null ? '' : S.center).trim(),
@@ -9196,7 +9320,6 @@ function planReport(d, measure) {
     if (it.lsi) line(it.lsi, 25, 600, it.lsiOk ? REP.good : REP.warn);
     if (it.change) line(it.change, 25, 600, it.changeColor);
     if (it.ref) line('참고 기준 · ' + it.ref, 25, 500, REP.muted);
-    if (it.nonorm) line(it.nonorm, 25, 500, REP.muted);
     cy += 24;
     var cardH = cy - y;
     ops.push({ k: 'rrect', x: PAD, y: y, w: CW, h: cardH, r: 26, fill: REP.card, stroke: REP.line });
