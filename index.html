@@ -1532,7 +1532,7 @@ const TESTS = [
   ]
 },
 {
-  id: 'situp', name: '교차 윗몸일으키기', parts: ['허리', '전신', '고관절'], moves: ['숙이고 들어올리기'], equip: '매트·스톱워치', cat: '근력·지구력', ageFit: [19, 59], load: 'mid',
+  id: 'situp', name: '교차 윗몸일으키기', parts: ['허리', '전신'], moves: ['숙이고 들어올리기'], equip: '매트·스톱워치', cat: '근력·지구력', ageFit: [19, 59], load: 'mid',
   guide: { watch: '반동으로 목을 당기는지, 등이 바닥에 닿은 뒤 올라오는지 보세요. 팔꿈치가 허벅지에 닿은 횟수만 세세요.', say: '1분 동안 배 근육이 몸통을 일으킨 횟수예요. 배에 힘이 생기면 오래 앉아 있어도 허리가 덜 피곤해져요.' },
   protocol: [
     '무릎을 굽혀 눕고 두 발을 엉덩이에서 30cm 정도 떨어뜨립니다.',
@@ -1543,7 +1543,7 @@ const TESTS = [
   measures: [{ k: 'n', norm: 'situp', unit: '회', fmt: 'int' }]
 },
 {
-  id: 'sitreach', name: '앉아 윗몸 앞으로 굽히기', parts: ['허리', '고관절', '무릎'], moves: ['숙이고 들어올리기'], equip: '측정기 또는 줄자', cat: '유연성', core: true, load: 'low',
+  id: 'sitreach', name: '앉아 윗몸 앞으로 굽히기', parts: ['허리', '고관절'], moves: ['숙이고 들어올리기'], equip: '측정기 또는 줄자', cat: '유연성', core: true, load: 'low',
   guide: { watch: '무릎이 굽는지, 양손이 같은 속도로 가는지 보세요. 발바닥을 수직면에 완전히 붙이고 반동 없이 2초 유지.', say: '허리와 뒤쪽 허벅지가 얼마나 부드럽게 늘어나는지 본 거예요. 양말 신기, 바닥에서 물건 줍기가 편해지는 값이에요.' },
   protocol: [
     '신발을 벗고 양발바닥을 측정기 수직면에 완전히 붙이고 무릎을 폅니다.',
@@ -1768,7 +1768,7 @@ const TESTS = [
   ]
 },
 {
-  id: 'sidebridge', name: '사이드 브릿지', parts: ['허리', '전신', '고관절'], moves: ['숙이고 들어올리기'], equip: '매트·스톱워치', cat: '근력·지구력', refOnly: true, load: 'low',
+  id: 'sidebridge', name: '사이드 브릿지', parts: ['허리', '전신'], moves: ['숙이고 들어올리기'], equip: '매트·스톱워치', cat: '근력·지구력', refOnly: true, load: 'low',
   guide: { watch: '엉덩이가 바닥에 닿거나 몸이 굽으면 종료예요. 좌·우 같은 자세로 재고 어느 쪽이 먼저 무너지는지 보세요.', say: '옆구리로 몸을 지탱한 시간이에요. 허리 옆 힘이 약하면 오래 앉거나 걸을 때 허리가 쉽게 피로해져요.' },
   protocol: [
     '옆으로 누워 팔꿈치와 발 옆면으로 몸을 지지합니다.',
@@ -5233,6 +5233,35 @@ function tendPartPicked(t) {
   for (var i = 0; i < t.parts.length; i++) if (parts.indexOf(t.parts[i]) >= 0) return true;
   return false;
 }
+/* 골반을 뒤쪽(둔부·엉덩이)에서 골랐는가 — 천장관절(SIJ) 검사는 뒤쪽 골반·엉덩이 존에서만 연다.
+   몸 그림 id는 앞면 `front_pelvis_*`(골반)와 뒷면 `back_buttock_*`(둔부)로 나뉘고,
+   예전 기록의 id(`buttock_L`·`buttock_R`)도 뒤쪽으로 읽는다(앞·뒤 구분이 없던 `pelvis_*`는 앞쪽으로 본다). */
+function backPelvisPicked() {
+  var ids = S.body || [];
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i];
+    if (id.indexOf('back_buttock_') === 0 || id.indexOf('buttock_') === 0) return true;
+  }
+  return false;
+}
+/* SIJ 유발검사 군집의 부위 게이트 — 허리가 있거나, 골반을 뒤쪽에서 골랐거나,
+   부위 칩으로 '고관절'을 직접 고른 경우(v31). 앞쪽 골반(사타구니·고관절 앞)만 골랐을 때는 뜨지 않는다. */
+function sijPartPicked() {
+  if (effParts().indexOf('허리') >= 0) return true;
+  if ((S.parts || []).indexOf('고관절') >= 0) return true;
+  return backPelvisPicked();
+}
+/* 동작을 골랐을 때, 그 동작과 하나도 맞지 않는 '동작 전용' 검사인가(v31).
+   예: 걷고 달리기·밀기만 골랐는데 숙이고 들어올리기 전용(교차 윗몸일으키기·전굴·바닥에서 들기)이나
+   들고 이동하기 전용(편측 캐리)이 끼어들지 않게 한다.
+   t.moves가 빈 배열인 검사(부위 운동·가동범위 등)와, 부위 게이트로만 여는 부위별 임상(clin)·건병증(tend)
+   검사는 그대로 둔다 — 그 검사의 동작 태그는 보조 표시일 뿐, 부위가 맞으면 계속 볼 수 있어야 한다. */
+function moveMismatch(t, mv) {
+  if (!S.moves.length) return false;
+  if (!(t.moves || []).length) return false;
+  if (t.clin || t.tend) return false;
+  return mv === 0;
+}
 /* 추천 점수 — 고른 부위마다 2점, 고른 동작마다 2점(동작 개수는 따로 센다).
    recommend()와 🎯 오늘 우선 추천(topPickList)이 같은 점수를 본다. */
 function testScore(t) {
@@ -5261,8 +5290,14 @@ function topPickList(r) {
     var sc = testScore(t);
     return { t: t, score: sc.score, mv: sc.mv, i: order[t.id] };
   }).filter(function (x) { return x.score > 0; });
+  /* 동작을 1개 이상 골랐으면 부위만 맞는 검사(mv === 0)보다 동작까지 맞는 검사(mv > 0)가 무조건 먼저다(v31).
+     부위를 두 곳 맞춘 검사가 4점을 받아 동작 매칭 검사를 제치고 올라오던 문제를 없앤다.
+     그다음은 추천 점수 → 동작 개수 → 부하 순서(목적 고려) → 지금 목록 순서. 부하 칩이 켜져 있어도 같은 규칙이다. */
+  var byMove = S.moves.length > 0;
   scored.sort(function (a, b) {
+    if (byMove && (a.mv > 0) !== (b.mv > 0)) return (b.mv > 0) ? 1 : -1; /* 동작 매칭 검사가 부위만 맞는 검사보다 먼저 */
     if (a.score !== b.score) return b.score - a.score;      /* 추천 점수가 높은 검사부터 */
+    if (byMove && a.mv !== b.mv) return b.mv - a.mv;        /* 동작을 더 많이 맞춘 검사부터 */
     var la = loadRank(a.t), lb = loadRank(b.t);
     if (la !== lb) return (goalPerf() ? -1 : 1) * (la - lb); /* 통증·재활은 저부하, 무통증 체력은 고부하 먼저 */
     return a.i - b.i;                                        /* 그다음은 지금 목록 순서 그대로 */
@@ -5295,7 +5330,9 @@ function recommend() {
     if (!testFitsAge(t, age)) return; /* 연령대가 맞지 않는 검사는 맞춤 추천에서 뺀다(전체 보기에서는 보임) */
     if (t.tend && !tendPartPicked(t)) return; /* 건병증 검사는 해당 부위를 골랐을 때만 */
     if (t.clin && !tendPartPicked(t)) return; /* 부위별 임상 검사도 그 부위를 골랐을 때만 */
+    if (t.id === 'sijcluster' && !sijPartPicked()) return; /* SIJ 군집은 허리·뒤쪽 골반·고관절 칩에서만(v31) */
     var sc0 = testScore(t), score = sc0.score, mv = sc0.mv;
+    if (moveMismatch(t, mv)) return; /* 고른 동작과 맞지 않는 동작 전용 검사는 빼서 엉뚱한 카드가 끼지 않게(v31) */
     if (sel.length === 0) { if (!t.core) return; score = 1; }
     if (t.always) score = Math.max(score, 1);
     if (score <= 0) return;
@@ -5661,6 +5698,9 @@ function renderTestsHTML() {
   }
   if (effParts().indexOf('흉추') >= 0) {
     h += '<p class="bnote">흉추는 연령대 규범 검사가 없어요 — 흉추 가동성·TOS 유발 체크(참고용)와 견갑·호흡 조절을 함께 보세요.</p>';
+  }
+  if (S.moves.length && !set && !S.tend && S.view !== 'all') {
+    h += '<p class="bnote">고른 동작(' + esc(S.moves.join(' · ')) + ')과 맞지 않는 ‘동작 전용’ 검사는 목록에서 뺐어요. 필요하면 ‘전체 검사 보기’에서 꺼내 쓰세요.</p>';
   }
   if (S.tend) {
     h += '<h2 class="sec">건병증 재활 검사 <b style="color:var(--brand-2)">' + r.total + '</b></h2>' +
@@ -9587,8 +9627,9 @@ G.APP = {
   loadOf: loadOf, loadRank: loadRank, isLowLoad: isLowLoad,
   LOAD_KO: LOAD_KO, LOAD_LEVELS: LOAD_LEVELS, loadBadgeHTML: loadBadgeHTML, loadListHTML: loadListHTML,
   loadCounts: loadCounts, loadChipsHTML: loadChipsHTML, loadHeadHTML: loadHeadHTML,
-  /* 🎯 오늘 우선 추천 (v30) */
+  /* 🎯 오늘 우선 추천 (v30) · 동작 불일치 제외·SIJ 존 게이트 (v31) */
   testScore: testScore, topPickList: topPickList, pickSectionHTML: pickSectionHTML, TOPPICK_MAX: TOPPICK_MAX, PICK_NOTE: PICK_NOTE,
+  moveMismatch: moveMismatch, sijPartPicked: sijPartPicked, backPelvisPicked: backPelvisPicked, tendPartPicked: tendPartPicked,
   NEURO_ITEMS: NEURO_ITEMS, neuroPainOn: neuroPainOn, neuroFindings: neuroFindings, neuroHasData: neuroHasData,
   PAIN_EASY: PAIN_EASY, IRR_EASY: IRR_EASY, clinicBannersHTML: clinicBannersHTML, clinicPanelHTML: clinicPanelHTML,
   bodySVG: bodySVG, renderClinic: renderClinic, normalizeClinicState: normalizeClinicState, applyClinic: applyClinic,
