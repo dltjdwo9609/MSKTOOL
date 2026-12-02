@@ -279,6 +279,7 @@ details.pcbox[open] .pc-ar{transform:rotate(-90deg)}
 .ab-head span{margin-left:auto;font-size:11.5px;color:var(--muted)}
 .abrow{display:flex;align-items:center;gap:8px;margin:0 0 7px}
 .abc{flex:0 0 84px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.abc em{display:block;font-style:normal;font-weight:500;font-size:10.5px;letter-spacing:0;line-height:1.45;color:var(--muted)}
 .abar{flex:1 1 auto;min-width:36px;height:10px;border-radius:99px;background:var(--chip);overflow:hidden}
 .abar i{display:block;height:100%;border-radius:99px;background:var(--a2);transition:width .3s}
 .abar i.lv0{background:var(--a0)} .abar i.lv1{background:var(--a1)} .abar i.lv2{background:var(--a2)}
@@ -580,6 +581,10 @@ details.test>summary .t-badge+.t-badge{margin-left:0}
 .variant{display:flex;gap:6px;margin:12px 0 0}
 .variant button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;padding:8px;border-radius:11px;cursor:pointer}
 .variant button.on{background:var(--soft);border-color:var(--brand);color:var(--brand-2)}
+.vhint{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted);word-break:keep-all}
+.pvpick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}
+.pvpick>span{font-size:12px;color:var(--muted)}
+.pvpick button{border:1px dashed var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:600;padding:5px 9px;border-radius:9px;cursor:pointer}
 
 /* ---------- 0/1 판정 원터치 버튼 (v30) — 음성/양성처럼 두 칸을 손끝으로 톡
    숫자 키보드를 올리지 않고 바로 고르고, 같은 칸을 다시 누르면 해제된다. ---------- */
@@ -799,7 +804,8 @@ footer details[open] summary{border-bottom:1px solid var(--line)}
   .ab-head b{font-size:13.5px}
   .ab-head span{font-size:10.5px}
   .abrow{margin-bottom:5px}
-  .abc{flex:0 0 76px;font-size:12px}
+  .abc{flex:0 0 78px;font-size:12px}
+  .abc em{font-size:10px}
   .abg{font-size:11.5px;min-width:54px}
   .abnote{font-size:11.8px;margin-top:7px}
   .abchg{font-size:11.5px;padding:6px 9px;margin-top:7px;break-inside:avoid}
@@ -3836,6 +3842,7 @@ var S = {
   parts: [], moves: [], hiEnd: false,
   view: 'rec', cat: '', tend: false, loadSel: '', /* loadSel: 부하(난이도) 칩으로 고른 단계('' = 전체) */
   values: {}, prev: {}, variant: {}, open: {},
+  prevVariant: {}, /* 이전 기록에 함께 저장돼 있던 검사 방식 — 기록에 없으면 그날 방식을 알 수 없다 */
   member: '', center: '', memo: '', homet: '', /* 회원 이름·한마디·홈트 포인트는 세션에만, 센터명은 localStorage로 */
   routine: '', /* 지금 고른 루틴 세트(빈 값이면 일반 보기) */
   /* 임상 문진 · Body Chart(치료사 기록 — 회원 기록과 함께 저장) */
@@ -4458,6 +4465,51 @@ function calcExtra(t, m) {
 }
 /* 변형(거리 입력 / %LL 직접 입력)에 따라 보이는 측정항목을 고른다 */
 function variantOf(t) { return t.variant ? (S.variant[t.variant.key] || t.variant.opts[0].v) : ''; }
+/* 검사 방식(변형)이 값의 의미를 바꾸는지 — 재평가 비교의 전제.
+   · 프로토콜·기준이 달라지는 변형(표준/무릎 푸시업, 4m/10m 구간, 인버티드 로우/턱걸이,
+     앉기/서기/쪼그리기, 고블릿/스윙, 바벨/원암, Foot flat/Toes on wall …)은 같은 단위라도
+     다른 검사라서 변화량을 계산하지 않는다.
+   · 같은 지표를 입력 방법만 바꿔 넣는 변형(Y-밸런스 '거리로 계산' ↔ '%LL 직접 입력')은
+     둘 다 %LL 복합 점수 하나로 수렴하므로 그대로 비교한다. */
+var VARIANT_METRIC = { ybal: { tape: 'll', pct: 'll' } };
+function variantLabelOf(t, val) {
+  if (!t || !t.variant) return '';
+  var opts = t.variant.opts || [];
+  var v = val || (opts[0] && opts[0].v);
+  for (var i = 0; i < opts.length; i++) if (opts[i].v === v) return opts[i].label;
+  return (opts[0] && opts[0].label) || '';
+}
+/* 두 방식이 같은 지표로 비교 가능한가 — 빈 값은 '그날 방식을 알 수 없음' */
+function variantComparable(key, prevV, curV) {
+  if (!key) return true;
+  if (!prevV || !curV) return false;
+  if (prevV === curV) return true;
+  var g = VARIANT_METRIC[key];
+  return !!(g && g[prevV] && g[curV] && g[prevV] === g[curV]);
+}
+/* 이전 기록에 함께 저장된 그 검사의 방식 — 기록에 없으면 '' (그날 방식을 확정할 수 없다).
+   현재 고른 S.variant 를 과거 기록에 소급해 쓰지 않는다. */
+function prevVariantOf(t) {
+  if (!t || !t.variant) return '';
+  var pv = S.prevVariant;
+  if (!pv || typeof pv !== 'object') return '';
+  var v = pv[t.variant.key];
+  return (typeof v === 'string' && v) ? v : '';
+}
+/* 지난 값과 이번 값에 각각 그때의 검사 방식을 붙인 한 줄 */
+function holdLine(e) {
+  var t = testById(e.testId);
+  var prevName = e.holdPrev ? variantLabelOf(t, e.holdPrev) + ' ' : '';
+  var curName = variantLabelOf(t, e.holdCur) + ' ';
+  return '지난번 ' + prevName + withUnit(e.prev, e.unit, e.fmt) +
+    (e.hold === 'unknown' ? ' (방식 알 수 없음)' : '') +
+    ' → 이번 ' + curName + withUnit(e.v, e.unit, e.fmt);
+}
+function holdText(e) {
+  return e.hold === 'unknown'
+    ? '지난번 기록에 검사 방식이 남아 있지 않아 이번에는 변화량을 계산하지 않았어요.'
+    : '지난번과 검사 방식이 달라 이번에는 변화량을 계산하지 않았어요.';
+}
 function measuresFor(t) {
   var cur = variantOf(t);
   return t.measures.filter(function (m) { return !m.when || m.when === cur; });
@@ -4533,6 +4585,16 @@ function evalMeasure(t, m) {
   if (out.pfgs) {
     out.prev = parseNum(S.prev[vkey('pfgs', 'kg', out.pfgs.side)]);
     out.change = (out.prev === null || out.prev === undefined) ? null : out.v - out.prev;
+  }
+  /* 이전 기록과 검사 방식이 다르면(그날 방식을 알 수 없으면) 변화량은 계산하지 않는다.
+     값 자체의 규범 비교(out.stat)는 그대로 둔다 — 오늘 측정값의 위치는 방식과 상관없이 읽을 수 있다. */
+  if (t.variant && out.prev !== null && out.prev !== undefined) {
+    var pvM = prevVariantOf(t), curM = variantOf(t);
+    if (!variantComparable(t.variant.key, pvM, curM)) {
+      out.hold = pvM ? 'method' : 'unknown';
+      out.holdPrev = pvM; out.holdCur = curM;
+      out.change = null;
+    }
   }
   return out;
 }
@@ -5820,6 +5882,31 @@ function refreshCalc() {
   });
 }
 
+/* 이전 기록에 그 검사의 값이 있을 때만 — 3단계 카드에서 지난번 방식과 오늘 방식을 바로 보여 준다 */
+function testHasPrev(t) {
+  for (var i = 0; i < t.measures.length; i++) {
+    var m = t.measures[i];
+    if (m.derived === 'rel' || (m.inputOnly && !m.calc)) continue;
+    var sds = m.sides ? ['L', 'R'] : [''];
+    for (var j = 0; j < sds.length; j++) if (parseNum(S.prev[vkey(t.id, m.k, sds[j])]) !== null) return true;
+  }
+  return false;
+}
+function variantPrevHint(t) {
+  if (!t.variant || !testHasPrev(t)) return '';
+  var pv = prevVariantOf(t), cur = variantOf(t);
+  if (!pv) return '지난번 기록에는 검사 방식이 남아 있지 않아 이번에는 변화량을 계산하지 않아요.';
+  if (variantComparable(t.variant.key, pv, cur)) return '';
+  return '지난번은 ' + variantLabelOf(t, pv) + ' — 오늘과 방식이 달라 변화량은 계산하지 않아요.';
+}
+/* 방식이 남지 않은 지난 값(옛 기록·직접 적은 이전 값) — 그때 방식을 한 번 골라 주면 비교를 되살린다.
+   현재 방식을 과거에 소급하지 않고, 사용자가 확인한 값만 지난 방식으로 둔다. */
+function prevVariantPickHTML(t) {
+  return '<div class="pvpick"><span>지난번 방식</span>' + t.variant.opts.map(function (o) {
+    return '<button type="button" data-act="prevvar" data-var="' + t.variant.key + '" data-val="' + o.v + '">' +
+      esc(o.label) + '</button>';
+  }).join('') + '</div>';
+}
 function renderTest(t, mode, opt) {
   opt = opt || {};
   var fits = testFitsAge(t, parseNum(S.age));
@@ -5840,6 +5927,9 @@ function renderTest(t, mode, opt) {
     body += '<div class="variant">' + t.variant.opts.map(function (o) {
       return '<button data-act="variant" data-var="' + t.variant.key + '" data-val="' + o.v + '" class="' + (cur === o.v ? 'on' : '') + '">' + esc(o.label) + '</button>';
     }).join('') + '</div>';
+    var vh = variantPrevHint(t);
+    if (vh) body += '<p class="vhint">' + esc(vh) + '</p>';
+    if (testHasPrev(t) && !prevVariantOf(t)) body += prevVariantPickHTML(t);
   }
   body += '<div class="inputs">';
   measuresFor(t).forEach(function (m) {
@@ -6106,6 +6196,10 @@ function resCard(e) {
       '<span class="grow"></span><b class="' + (same ? '' : (improved ? 'diff up' : 'diff down')) + '" style="' +
       (same ? '' : (improved ? 'color:var(--good)' : 'color:var(--warn)')) + '">' +
       (same ? '변화 없음' : esc(withUnitDiff(e.change, e.unit, e.fmt))) + '</b></div>';
+  } else if (e.hold) {
+    /* 검사 방식이 달라(또는 그날 방식을 알 수 없어) 변화량을 계산하지 않은 경우 — 값에는 각 방식 이름을 붙인다 */
+    h += '<div class="mline"><span>' + esc(holdLine(e)) + '</span></div>';
+    h += '<div class="nonorm">' + esc(holdText(e)) + '</div>';
   }
   if (e.rng && e.v !== null && (e.v < e.rng[0] || e.v > e.rng[1])) {
     h += '<div class="nonorm">' + esc(e.rng[0] + '~' + e.rng[1] + ' 사이 값으로 넣어 주세요.') + '</div>';
@@ -6205,21 +6299,30 @@ function changeHTML(items) {
   if (!c.text) return '';
   return '<div class="chgbox"><b>지난 평가 대비 변화</b><span>' + esc(c.text) + '</span></div>';
 }
-/* 백분위가 있는 항목을 4개 분류로 묶어 영역 평균·등급·쉬운 말 요약을 만든다 */
+/* 백분위가 있는 항목을 4개 분류로 묶어 영역 평균·등급·쉬운 말 요약을 만든다.
+   등급은 지금처럼 항목 백분위 평균으로 내고, 그 근거가 된 "검사 종수"를 함께 남긴다.
+   검사 종수는 규범 비교(e.stat)에 실제로 포함된 고유 검사 ID(e.testId)로 센다 —
+   한 검사의 좌우 값이나 여러 측정항목(eo·ec 등)은 한 종으로 본다. */
 function areaSummary(items) {
-  var sums = {}, cnts = {};
+  var sums = {}, cnts = {}, tids = {};
   items.forEach(function (e) {
     if (!e.stat) return;
     var t = testById(e.testId);
     if (!t || !t.cat || CATS.indexOf(t.cat) < 0) return;
     cnts[t.cat] = (cnts[t.cat] || 0) + 1;
     sums[t.cat] = (sums[t.cat] || 0) + e.stat.pct;
+    (tids[t.cat] = tids[t.cat] || {})[t.id] = 1;
   });
   var rows = [];
   CATS.forEach(function (c) {
     if (!cnts[c]) return;
     var p = sums[c] / cnts[c];
-    rows.push({ cat: c, pct: Math.round(p * 10) / 10, count: cnts[c], grade: areaGrade(p), level: areaLevel(p) });
+    var names = Object.keys(tids[c]).map(function (id) { var tt = testById(id); return tt ? tt.name : id; });
+    rows.push({
+      cat: c, pct: Math.round(p * 10) / 10, count: cnts[c],
+      tests: names.length, names: names, countText: '비교한 검사 ' + names.length + '종',
+      grade: areaGrade(p), level: areaLevel(p)
+    });
   });
   var lsiBad = [];
   items.forEach(function (e) {
@@ -6238,7 +6341,8 @@ function areaSummary(items) {
       notes.push({ k: '보완 포인트', v: low.level >= 3 ? '가장 낮은 ‘' + low.cat + '’도 동일 연령대 평균 수준을 지키고 있어요.' : '‘' + low.cat + '’부터 조금씩 늘려 가면 좋아요.' });
     }
   } else if (rows.length === 1) {
-    notes.push({ k: '이번 측정', v: '‘' + rows[0].cat + '’ 영역만 측정했어요. 검사를 더하면 영역별로 나눠 보여드려요.' });
+    notes.push({ k: '이번 측정', v: '‘' + rows[0].cat + '’ 영역만 측정했어요 — 오늘 실시한 ' + rows[0].names.join('·') +
+      ' 검사 ' + rows[0].tests + '종으로 본 결과예요. 검사를 더하면 영역별로 나눠 보여드려요.' });
   }
   if (lsiBad.length) {
     var txt = '좌우 균형이 90%에 못 미치는 항목(' + lsiBad.slice(0, 2).join(', ') + (lsiBad.length > 2 ? ' 등' : '') + ')도 함께 챙기면 좋아요.';
@@ -6255,7 +6359,7 @@ function areaHTML(items) {
   var h = '<div class="areabox">';
   h += '<div class="ab-head"><b>영역별 한눈에 요약</b><span>동일 연령대 기준 영역별 평균</span></div>';
   a.rows.forEach(function (r) {
-    h += '<div class="abrow"><span class="abc">' + esc(r.cat) + '</span>' +
+    h += '<div class="abrow"><span class="abc">' + esc(r.cat) + '<em>' + esc(r.countText) + '</em></span>' +
       '<span class="abar"><i class="lv' + r.level + '" style="width:' + clamp(r.pct, 3, 100).toFixed(1) + '%"></i></span>' +
       '<span class="abg lv' + r.level + '">' + esc(r.grade) + '</span></div>';
   });
@@ -6392,6 +6496,11 @@ function clientText() {
       var up = e.change > 0;
       if (head2) head2 += ' ';
       head2 += '지난번보다 ' + withUnit(Math.abs(e.change), e.unit, e.fmt) + (up ? ' 늘었어요.' : ' 줄었어요.');
+    }
+    /* 검사 방식이 달라 변화량을 계산하지 않은 항목 — 두 방식을 나란히 적고 이유를 알린다 */
+    if (e.hold) {
+      if (head2) head2 += ' ';
+      head2 += holdLine(e) + '. ' + holdText(e);
     }
     }
     if (head2) s += ' — ' + head2;
@@ -6756,6 +6865,25 @@ function variantWithDefaults(saved) {
   var o = variantDefaults(), c = cleanVariant(saved);
   Object.keys(c).forEach(function (k) { o[k] = c[k]; });
   return o;
+}
+/* 기록에 '그 검사의 값'이 있고 '고른 방식'도 함께 남아 있을 때만 이전 검사 방식을 확정한다.
+   값이 없는 검사에 그날 화면에서 고르고 있던 방식을 붙이지 않는다. */
+function recordedVariant(rec) {
+  var out = {}, vals = (rec && rec.values) || {}, cv = cleanVariant(rec && rec.variant);
+  Object.keys(cv).forEach(function (key) {
+    var t = null;
+    for (var i = 0; i < TESTS.length; i++) {
+      if (TESTS[i].variant && TESTS[i].variant.key === key) { t = TESTS[i]; break; }
+    }
+    if (!t) return;
+    for (var k in vals) {
+      if (k.indexOf(t.id + ':') === 0 && String(vals[k] === undefined || vals[k] === null ? '' : vals[k]).trim() !== '') {
+        out[key] = cv[key];
+        return;
+      }
+    }
+  });
+  return out;
 }
 function findClient(db, name) {
   var k = nameKey(name).toLowerCase();
@@ -7606,7 +7734,9 @@ function saveClientFromUI() {
     return false;
   }
   var db = readClientDB();
-  var res = upsertClientRecord(db, nm, profileOf(S), S.values, todayISO(), stampISO(), clinicState(), S.memo, S.homet, S.variant);
+  /* 그날 화면에서 실제로 쓴 방식을 함께 남긴다 — 아무 버튼도 누르지 않아 기본값이 쓰였어도 기록에는
+     '표준 푸시업'처럼 확정해 둔다. 그래야 다음 재평가에서 그때 방식을 비교의 전제로 쓸 수 있다. */
+  var res = upsertClientRecord(db, nm, profileOf(S), S.values, todayISO(), stampISO(), clinicState(), S.memo, S.homet, variantWithDefaults(S.variant));
   if (!res || !writeClientDB(db)) {
     alert('이 브라우저에 저장하지 못했어요(저장 공간 부족 등). 기록 관리의 JSON 백업을 받아 두세요.');
     return false;
@@ -7628,6 +7758,9 @@ function applyRecord(cl, rec) {
   ['age', 'height', 'weight'].forEach(function (k) { var el = $(k); if (el) el.value = S[k]; });
   S.values = {};              /* 오늘 측정은 빈 칸에서 새로 */
   S.prev = prevFromRecord(rec);/* 지난 기록은 ‘이전’ 칸에 */
+  /* 그날 기록에 남아 있는 검사 방식만 이전 방식으로 가져온다 — 기록에 없으면 '알 수 없음'으로 두고
+     변화량을 계산하지 않는다(현재 고른 방식을 과거에 소급해 비교하지 않는다). */
+  S.prevVariant = recordedVariant(rec);
   S.variant = variantWithDefaults(rec.variant); /* 그날 고른 방법(푸시업 종류·Y밸런스 방식·무릎-벽 방법)으로 되살린다 */
   S.open = {};
   applyClinic(rec.clinic);     /* 그날의 통증 부위·문진도 같이 복원 */
@@ -8409,7 +8542,7 @@ function loadState() {
     if (raw) {
       var o = JSON.parse(raw);
       if (o && typeof o === 'object') {
-        ['sex', 'age', 'height', 'weight', 'goal', 'parts', 'moves', 'hiEnd', 'view', 'cat', 'tend', 'loadSel', 'values', 'prev', 'variant', 'open', 'routine',
+        ['sex', 'age', 'height', 'weight', 'goal', 'parts', 'moves', 'hiEnd', 'view', 'cat', 'tend', 'loadSel', 'values', 'prev', 'prevVariant', 'variant', 'open', 'routine',
           'body', 'pain', 'irrit', 'hv', 'hyStatus', 'sym', 'neuro', 'pqrst', 'hypo', 'plan', 'guide', 'bcView', 'pclin',
           'cont', 'timePat', 'trend', 'special'].forEach(function (k) {
           if (o[k] !== undefined && o[k] !== null) S[k] = o[k];
@@ -8494,7 +8627,7 @@ function demoState() {
   ];
   S.symOpen = false; S.symGuide = false;
   S.clinicOpen = false; S.bcView = 'front'; S.pclin = {};
-  S.values = {}; S.prev = {};
+  S.values = {}; S.prev = {}; S.prevVariant = {};
   S.values[vkey('grip', 'abs', 'L')] = '28.5';
   S.values[vkey('grip', 'abs', 'R')] = '27.0';
   S.prev[vkey('grip', 'abs', 'L')] = '27.0';
@@ -8546,7 +8679,7 @@ function resetState() {
   S.goal = 'pain'; /* 평가 목적은 새 고객에서 기본값(통증·재활)으로 돌아간다 */
   S.parts = []; S.moves = []; S.hiEnd = false;
   S.view = 'rec'; S.cat = ''; S.tend = false; S.loadSel = '';
-  S.values = {}; S.prev = {}; S.variant = {}; S.open = {};
+  S.values = {}; S.prev = {}; S.prevVariant = {}; S.variant = {}; S.open = {};
   S.member = ''; S.memo = ''; S.homet = ''; /* 센터·담당자명은 다음 회원에게도 그대로 */
   applyClinic(null); S.bcView = 'front'; S.clinicOpen = !goalPerf(); S.pclin = {};
   S.symOpen = false; S.symGuide = false; S.hyStatus = { h1: '', h2: '', h3: '' };
@@ -8923,6 +9056,13 @@ function init() {
       S.variant[el.getAttribute('data-var')] = el.getAttribute('data-val');
       renderAll(); saveState(); return;
     }
+    /* 지난 값의 방식을 사용자가 직접 지정(옛 기록·직접 적은 이전 값) — 그때 방식을 과거 기록에 소급하지 않는다 */
+    if (act === 'prevvar') {
+      var pvk = el.getAttribute('data-var'), pvv = el.getAttribute('data-val');
+      if (!S.prevVariant || typeof S.prevVariant !== 'object') S.prevVariant = {};
+      if (pvv) S.prevVariant[pvk] = pvv; else delete S.prevVariant[pvk];
+      renderAll(); saveState(); return;
+    }
     /* 0/1 판정 원터치 버튼(v30) — 누르면 그 값, 다시 누르면 해제. 화면을 다시 그리지 않아 펼친 카드·초점이 그대로 남는다 */
     if (act === 'tog') {
       var tgT = el.getAttribute('data-t'), tgM = el.getAttribute('data-m'),
@@ -9267,6 +9407,7 @@ function reportData(itemsIn) {
   var items = itemsIn || evaluateAll().items;
   var list = [], compared = 0;
   items.forEach(function (e) {
+    var t = testById(e.testId);
     var isTime = (e.fmt === 'time') || (e.unit === '초');
     var bi = e.stat ? bandIndex(e.stat.pct) : -1;
     if (e.stat) compared++;
@@ -9296,6 +9437,9 @@ function reportData(itemsIn) {
           ' (' + withUnitDiff(e.change, e.unit, e.fmt) + ')';
         changeColor = improved ? REP.good : REP.warn;
       }
+    } else if (e.hold) {
+      /* 검사 방식이 달라(그날 방식을 알 수 없어) 비교하지 않은 항목 — 레포트에도 이유를 남긴다 */
+      change = holdLine(e) + ' · ' + holdText(e);
     }
     list.push({
       title: e.name + (e.mlabel ? ' · ' + e.mlabel : ''),
@@ -9414,7 +9558,60 @@ function planReport(d, measure) {
   y += 2 + 30;
   if (d.summary) block(d.summary, 30, 600, REP.ink, 44);
 
-  /* 4b) 영역별 한눈에 요약 — 회원 헤더 바로 아래, 개별 카드 위 */
+  /* 4a) 담당자 한마디 — 오늘 요약 바로 다음, 영역 요약·검사 카드보다 먼저(v36: 회원이 가장 먼저 볼 내용).
+     항목마다 번호를 달고 문단으로 나눠 그리고, 항목 사이는 띄운다. 빈 값이면 제목·여백도 그리지 않는다. */
+  if (d.memo) {
+    y += 28;
+    var mF = repFont(28, 500), mMax = CW - 60;
+    var mItems = memoNumbered(d.memo), mBlocks = [];
+    var mNumW = (mItems.length >= 2) ? measure('00. ', mF) : 0;
+    mItems.forEach(function (it) {
+      var ls = wrapText(measure, it.t, mF, mMax - mNumW);
+      if (ls.length) mBlocks.push({ n: it.n, ls: ls });
+    });
+    if (!mBlocks.length) mBlocks = [{ n: 0, ls: [''] }];
+    var boxTop = y;
+    var labBase = boxTop + 46;
+    var mY = labBase + 46, mSeq = [];
+    mBlocks.forEach(function (b, bi) {
+      if (bi > 0) mY += 16; /* 항목 사이 여백 */
+      var startY = mY;
+      for (var li = 0; li < b.ls.length; li++) { mSeq.push({ s: b.ls[li], y: mY, x: PAD + 30 + mNumW, color: REP.ink }); mY += 40; }
+      if (b.n) mSeq.push({ s: b.n + '.', y: startY, x: PAD + 30 + mNumW - 10, color: REP.brand2, align: 'right' });
+    });
+    var boxH = (mY - 40 - boxTop) + 34;
+    ops.push({ k: 'rrect', x: PAD, y: boxTop, w: CW, h: boxH, r: 24, fill: REP.soft });
+    ops.push({ k: 'text', x: PAD + 30, y: labBase, s: '담당자 한마디', font: repFont(23, 700), color: REP.brand2 });
+    for (var mi = 0; mi < mSeq.length; mi++) {
+      ops.push({ k: 'text', x: mSeq[mi].x, y: mSeq[mi].y, s: mSeq[mi].s, font: mF, color: mSeq[mi].color, align: mSeq[mi].align });
+    }
+    y = boxTop + boxH;
+  }
+
+  /* 4a-2) 오늘의 관리 · 홈트 포인트 — 담당자 한마디 바로 아래, 같은 이유로 위쪽에(입력했을 때만) */
+  if (d.hometLines && d.hometLines.length) {
+    y += 26;
+    var hF = repFont(28, 500), rows = [], seq = [];
+    d.hometLines.forEach(function (seg) {
+      var ls = wrapText(measure, seg, hF, CW - 60);
+      if (ls.length) rows.push(ls);
+    });
+    var hTop = y, hCur = hTop + 46 + 46;
+    rows.forEach(function (ls, ri) {
+      if (ri > 0) hCur += 10;
+      ls.forEach(function (t2) { seq.push({ s: t2, y: hCur }); hCur += 40; });
+    });
+    if (!seq.length) { seq.push({ s: '', y: hCur }); hCur += 40; }
+    var hBoxH = (hCur - 40 - hTop) + 34;
+    ops.push({ k: 'rrect', x: PAD, y: hTop, w: CW, h: hBoxH, r: 24, fill: REP.card, stroke: REP.line });
+    ops.push({ k: 'text', x: PAD + 30, y: hTop + 46, s: '오늘의 관리 · 홈트 포인트', font: repFont(23, 700), color: REP.brand2 });
+    for (var hi3 = 0; hi3 < seq.length; hi3++) {
+      ops.push({ k: 'text', x: PAD + 30, y: seq[hi3].y, s: seq[hi3].s, font: hF, color: REP.ink });
+    }
+    y = hTop + hBoxH;
+  }
+
+  /* 4b) 영역별 한눈에 요약 — 담당자 한마디·홈트 다음, 개별 카드 위 */
   if (d.area && d.area.rows.length) {
     y += 26;
     var aops = [], ay = y + 30, ax = PAD + 30, aaw = CW - 60;
@@ -9423,7 +9620,7 @@ function planReport(d, measure) {
     ay += 20 + 26;
     var labelW = 0, gradeW = 0;
     d.area.rows.forEach(function (r) {
-      labelW = Math.max(labelW, measure(r.cat, repFont(25, 600)));
+      labelW = Math.max(labelW, measure(r.cat, repFont(25, 600)) + 12 + measure(r.countText || '', repFont(21, 500)));
       gradeW = Math.max(gradeW, measure(r.grade, repFont(24, 600)));
     });
     var barX = ax + Math.round(labelW) + 24;
@@ -9431,6 +9628,11 @@ function planReport(d, measure) {
     d.area.rows.forEach(function (r) {
       var rowTop = ay;
       aops.push({ k: 'text', x: ax, y: rowTop + 18, s: r.cat, font: repFont(25, 600), color: REP.ink });
+      /* 등급의 근거가 된 검사 종수 — 카테고리 옆에 작게 */
+      if (r.countText) {
+        aops.push({ k: 'text', x: ax + Math.round(measure(r.cat, repFont(25, 600))) + 12, y: rowTop + 18,
+          s: r.countText, font: repFont(21, 500), color: REP.muted });
+      }
       aops.push({ k: 'rrect', x: barX, y: rowTop + 7, w: barW, h: 14, r: 7, fill: REP.segOff });
       var fw = Math.max(10, Math.round(barW * clamp(r.pct, 0, 100) / 100));
       aops.push({ k: 'rrect', x: barX, y: rowTop + 7, w: fw, h: 14, r: 7, fill: REP.areaCol[clamp(r.level, 0, 4)] });
@@ -9594,58 +9796,6 @@ function planReport(d, measure) {
     for (var q = 0; q < cops.length; q++) ops.push(cops[q]);
     y += cardH;
   });
-
-  /* 6) 담당자 한마디 — 항목마다 번호를 달고 문단으로 나눠 그리고, 항목 사이는 띄운다 */
-  if (d.memo) {
-    y += 28;
-    var mF = repFont(28, 500), mMax = CW - 60;
-    var mItems = memoNumbered(d.memo), mBlocks = [];
-    var mNumW = (mItems.length >= 2) ? measure('00. ', mF) : 0;
-    mItems.forEach(function (it) {
-      var ls = wrapText(measure, it.t, mF, mMax - mNumW);
-      if (ls.length) mBlocks.push({ n: it.n, ls: ls });
-    });
-    if (!mBlocks.length) mBlocks = [{ n: 0, ls: [''] }];
-    var boxTop = y;
-    var labBase = boxTop + 46;
-    var mY = labBase + 46, mSeq = [];
-    mBlocks.forEach(function (b, bi) {
-      if (bi > 0) mY += 16; /* 항목 사이 여백 */
-      var startY = mY;
-      for (var li = 0; li < b.ls.length; li++) { mSeq.push({ s: b.ls[li], y: mY, x: PAD + 30 + mNumW, color: REP.ink }); mY += 40; }
-      if (b.n) mSeq.push({ s: b.n + '.', y: startY, x: PAD + 30 + mNumW - 10, color: REP.brand2, align: 'right' });
-    });
-    var boxH = (mY - 40 - boxTop) + 34;
-    ops.push({ k: 'rrect', x: PAD, y: boxTop, w: CW, h: boxH, r: 24, fill: REP.soft });
-    ops.push({ k: 'text', x: PAD + 30, y: labBase, s: '담당자 한마디', font: repFont(23, 700), color: REP.brand2 });
-    for (var mi = 0; mi < mSeq.length; mi++) {
-      ops.push({ k: 'text', x: mSeq[mi].x, y: mSeq[mi].y, s: mSeq[mi].s, font: mF, color: mSeq[mi].color, align: mSeq[mi].align });
-    }
-    y = boxTop + boxH;
-  }
-
-  /* 6b) 오늘의 관리 · 홈트 포인트 — 담당자 한마디와 구분되는 별도 카드(입력했을 때만) */
-  if (d.hometLines && d.hometLines.length) {
-    y += 26;
-    var hF = repFont(28, 500), rows = [], seq = [];
-    d.hometLines.forEach(function (seg) {
-      var ls = wrapText(measure, seg, hF, CW - 60);
-      if (ls.length) rows.push(ls);
-    });
-    var hTop = y, hCur = hTop + 46 + 46;
-    rows.forEach(function (ls, ri) {
-      if (ri > 0) hCur += 10;
-      ls.forEach(function (t2) { seq.push({ s: t2, y: hCur }); hCur += 40; });
-    });
-    if (!seq.length) { seq.push({ s: '', y: hCur }); hCur += 40; }
-    var hBoxH = (hCur - 40 - hTop) + 34;
-    ops.push({ k: 'rrect', x: PAD, y: hTop, w: CW, h: hBoxH, r: 24, fill: REP.card, stroke: REP.line });
-    ops.push({ k: 'text', x: PAD + 30, y: hTop + 46, s: '오늘의 관리 · 홈트 포인트', font: repFont(23, 700), color: REP.brand2 });
-    for (var hi3 = 0; hi3 < seq.length; hi3++) {
-      ops.push({ k: 'text', x: PAD + 30, y: seq[hi3].y, s: seq[hi3].s, font: hF, color: REP.ink });
-    }
-    y = hTop + hBoxH;
-  }
 
   /* 7) 맨 아래 안내 */
   y += 34;
@@ -10058,6 +10208,8 @@ G.APP = {
   memoItems: memoItems, memoLines: memoLines, memoNumbered: memoNumbered, memoJoin: memoJoin,
   memoStripNum: memoStripNum, MEMO_MAX: MEMO_MAX, memoSlotsHTML: memoSlotsHTML, memoSlotValues: memoSlotValues,
   renderMemoSlots: renderMemoSlots, memoAddSlot: memoAddSlot, memoDelSlot: memoDelSlot, memoEnterSplit: memoEnterSplit,
+  /* 지난 검사 방식 지정(v36) */
+  testHasPrev: testHasPrev, variantPrevHint: variantPrevHint, prevVariantPickHTML: prevVariantPickHTML,
   /* 루틴 세트 */
   BUILTIN_SETS: BUILTIN_SETS, presetList: presetList, findPreset: findPreset, routineTests: routineTests,
   applyRoutine: applyRoutine, clearRoutine: clearRoutine, routineBar: routineBar,
@@ -10076,6 +10228,9 @@ G.APP = {
   deleteClientRecord: deleteClientRecord, deleteClient: deleteClient, exportClientJSON: exportClientJSON,
   mergeClientJSON: mergeClientJSON, prevFromRecord: prevFromRecord, profileOf: profileOf, cleanValues: cleanValues,
   cleanVariant: cleanVariant, variantDefaults: variantDefaults, variantWithDefaults: variantWithDefaults,
+  /* 검사 방식(변형) 비교 판단 — 재평가 변화량 보류(v36) */
+  variantLabelOf: variantLabelOf, variantComparable: variantComparable, prevVariantOf: prevVariantOf,
+  holdLine: holdLine, holdText: holdText, recordedVariant: recordedVariant,
   nameKey: nameKey, todayISO: todayISO, stampISO: stampISO, fileDateYMD: fileDateYMD,
   saveClientFromUI: saveClientFromUI, loadClientForReeval: loadClientForReeval, applyRecord: applyRecord,
   syncClientBar: syncClientBar, renderRecMore: renderRecMore, importClientsText: importClientsText,
