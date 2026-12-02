@@ -141,7 +141,7 @@ MSKTOOL/
 | 오픈채팅 | `https://open.kakao.com/o/gzNdrMYi` (참여코드 `MSKTOOL`) |
 | 개선 의견·오류 제보 | `https://docs.google.com/forms/d/e/1FAIpQLSfi-pw8PiD__ac4vH2FRhzCnU1potP-Tqbdg-jUwznxffuqxw/viewform` |
 
-- **분석 도구(GA4 등)는 이 커밋의 코드에 없습니다.** 방문 통계 스크립트를 넣자는 제안은 "아직 미설치"가 맞는 전제입니다.
+- **방문 통계**: Google Analytics 4 측정 ID `G-2207VYT7DX`(2026-12-02 추가). `build.py`의 `GA_HEAD`가 표준 gtag.js 스니펫(`gtag/js?id=G-2207VYT7DX` + `gtag('config', …)`)을 `<head>` 맨 위(제목·OG 메타 앞)에 넣고, 단일 HTML과 PWA `index.html`이 같은 스니펫을 씁니다. 회원용 PNG·A4·설명문에는 나가지 않으며, 모으는 것은 페이지 방문·기기·유입 경로 수준입니다(회원 이름·측정값은 보내지 않음).
 - 푸터에는 고가 장비 검사 스위치(4종)와 '내 사용 통계' 버튼도 있습니다.
 
 ---
@@ -773,7 +773,6 @@ MSKTOOL/
 
 ## 부록 B. 현재 코드에 없는 것
 
-- GA4·방문 분석 스크립트
 - 서버·로그인·계정·결제
 - 스톱워치·카운터·타이머 UI
 - '쉬움 모드'·초보자 모드
